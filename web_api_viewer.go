@@ -6,14 +6,19 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"net" // Required for finding an available port
 	"net/http"
 	"os"
+	"os/exec" // Required for opening the browser
+	"runtime" // Required to determine the user's operating system
 	"strings"
 	"time"
+	// Required for port conversion
 )
 
 // --- CONFIGURATION ---
-const port = "8080"
+const defaultPort = 8080  // Start checking from this port
+const portRangeLimit = 10 // Check up to defaultPort + 10 (e.g., 8080 to 8090)
 const toolTitle = "Native Web API Resource Viewer"
 
 // Define the hardcoded, absolute path to the configuration file.
@@ -86,8 +91,13 @@ func loadConfig() error {
 func init() {
 	// 1. Load Configuration
 	if err := loadConfig(); err != nil {
-		// Log the fatal error and exit
+		// Log the fatal error
 		fmt.Printf("!!! FATAL CONFIGURATION ERROR !!!\n%v\n", err)
+
+		// PAUSE: Wait for user input before closing the console on fatal error
+		fmt.Println("\nPress Enter to close the application...")
+		fmt.Scanln() // Waits for a newline
+
 		os.Exit(1)
 	}
 
@@ -101,6 +111,8 @@ func init() {
 	}).Parse(embeddedHTMLTemplate)
 	if err != nil {
 		fmt.Printf("!!! FATAL TEMPLATE PARSE ERROR !!!\nFailed to parse embedded HTML template:\n%v\n", err)
+		fmt.Println("\nPress Enter to close the application...")
+		fmt.Scanln() // Waits for a newline
 		os.Exit(1)
 	}
 }
@@ -206,22 +218,76 @@ func fetchHandler(w http.ResponseWriter, r *http.Request) {
 	mainTemplate.Execute(w, data)
 }
 
+// openBrowser attempts to open the server URL in the default web browser.
+func openBrowser(url string) {
+	var err error
+	switch runtime.GOOS {
+	case "linux":
+		err = exec.Command("xdg-open", url).Start()
+	case "windows":
+		err = exec.Command("cmd", "/c", "start", url).Start()
+	case "darwin": // macOS
+		err = exec.Command("open", url).Start()
+	default:
+		err = fmt.Errorf("unsupported platform")
+	}
+
+	if err != nil {
+		// Log the error but don't stop the server
+		fmt.Printf("[BROWSER ERROR] Failed to open browser automatically: %v\n", err)
+	}
+}
+
+// findAvailablePort checks for available ports starting from defaultPort.
+func findAvailablePort() (int, error) {
+	for p := defaultPort; p < defaultPort+portRangeLimit; p++ {
+		// Attempt to listen on the port
+		conn, err := net.Listen("tcp", fmt.Sprintf(":%d", p))
+		if err == nil {
+			// Success: port is available, close the connection and return the port number
+			conn.Close()
+			return p, nil
+		}
+		// If an error occurred, the port is likely in use, so continue to the next one.
+	}
+	return 0, fmt.Errorf("no available ports found in the range %d-%d", defaultPort, defaultPort+portRangeLimit-1)
+}
+
 func main() {
 	// Configuration and Template initialization is handled by the init() function above.
 
-	// Set up the single handler for all requests
+	// 1. Find an available port
+	availablePort, err := findAvailablePort()
+	if err != nil {
+		fmt.Printf("!!! FATAL SERVER ERROR !!!\n%v\n", err)
+
+		// PAUSE: Wait for user input before closing the console on fatal error
+		fmt.Println("\nPress Enter to close the application...")
+		fmt.Scanln() // Waits for a newline
+
+		os.Exit(1)
+	}
+
+	// 2. Set up the single handler for all requests
 	http.HandleFunc("/", fetchHandler)
 
-	listenAddr := fmt.Sprintf(":%s", port)
+	listenAddr := fmt.Sprintf(":%d", availablePort)
+	serverURL := fmt.Sprintf("http://localhost:%d", availablePort)
 
 	// Print instructions to the console
 	fmt.Printf("--- %s ---\n", toolTitle)
 	fmt.Printf("Configuration Path: %s\n", configFilePath)
-	fmt.Printf("Web server is starting on http://localhost%s\n", listenAddr)
-	fmt.Println("Please open this address in your web browser.")
+	fmt.Printf("Web server is starting on %s\n", serverURL)
 	fmt.Printf("Press CTRL+C in this console to stop the server.\n\n")
 
-	// Start the server
+	// 3. Automatically open the browser after a short delay
+	// This ensures the server has had a moment to fully spin up before the browser connects.
+	go func() {
+		time.Sleep(500 * time.Millisecond) // Wait half a second
+		openBrowser(serverURL)
+	}()
+
+	// 4. Start the server
 	if err := http.ListenAndServe(listenAddr, nil); err != nil {
 		// Log the error if the server fails to start
 		if !strings.Contains(err.Error(), "Server closed") {
