@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{.Title}}</title>
+    <style>
+      /* Base styles using Inter font */
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #f0f4f8;
+        color: #333;
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+        min-height: 100vh;
+      }
+      .container {
+        width: 100%;
+        max-width: 900px;
+        background-color: #fff;
+        padding: 30px;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        margin-top: 20px;
+      }
+      h1 {
+        color: #1e40af;
+        border-bottom: 2px solid #3b82f6;
+        padding-bottom: 10px;
+        margin-bottom: 20px;
+        font-size: 2.2rem;
+      }
+      /* Form layout (flex) */
+      form {
+        display: flex;
+        flex-direction: column; /* Stack elements vertically */
+        gap: 15px;
+        margin-bottom: 30px;
+        align-items: stretch; /* Stretch children to fill width */
+      }
+      .radio-group {
+        display: flex;
+        flex-wrap: wrap; /* Allows wrapping on smaller screens */
+        gap: 20px;
+        align-items: center;
+        padding: 10px 0;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 12px;
+        background-color: #f9f9f9;
+      }
+      .radio-label {
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        font-weight: 600;
+      }
+      .radio-label input[type="radio"] {
+        margin-right: 8px;
+        /* Optional: Custom radio button styling */
+        width: 16px;
+        height: 16px;
+        accent-color: #3b82f6;
+      }
+      .input-controls {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      input[type="text"] {
+        flex-grow: 1;
+        padding: 12px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        font-size: 1rem;
+        transition: border-color 0.3s;
+      }
+      input[type="text"]:focus {
+        border-color: #3b82f6;
+        outline: none;
+      }
+      button {
+        padding: 12px 25px;
+        background-color: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: background-color 0.3s, transform 0.1s;
+        white-space: nowrap;
+      }
+      button:hover {
+        background-color: #2563eb;
+      }
+      /* Information and status boxes */
+      .info-box {
+        background-color: #eef2ff;
+        border-left: 5px solid #3b82f6;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+      }
+      .json-display {
+        background-color: #1f2937;
+        color: #d1d5db;
+        border-radius: 8px;
+        padding: 20px;
+        overflow-x: auto;
+        font-size: 0.9rem;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        margin-top: 15px;
+      }
+      .error {
+        background-color: #fee2e2;
+        border-left-color: #ef4444;
+        color: #991b1b;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>{{.Title}}</h1>
+
+      <div class="info-box">
+        <p>Select a resource type and enter its ID to fetch data.</p>
+      </div>
+
+      <form action="/" method="GET">
+        <!-- Resource Type Selection (Radio Buttons) -->
+        <div class="radio-group">
+          <p style="font-weight: 600; color: #1e40af; margin-right: 10px">
+            Resource Type:
+          </p>
+          {{range $key, $value := .APIOptions}}
+          <label class="radio-label">
+            <input
+              type="radio"
+              name="resourceType"
+              value="{{$key}}"
+              {{if
+              eq
+              $key
+              $.SelectedType}}checked{{end}}
+            />
+            {{$key}} ({{trimSuffix "/" $value}})
+          </label>
+          {{end}}
+        </div>
+
+        <!-- ID Input and Fetch Button -->
+        <div class="input-controls">
+          <input
+            type="text"
+            name="id"
+            placeholder="Enter resource ID (e.g., 1, 10, etc.)"
+            value="{{.ResourceID}}"
+          />
+          <button type="submit">Fetch Data</button>
+        </div>
+      </form>
+
+      {{if .APIURL}}
+      <div class="info-box {{if ge .StatusCode 400}}error{{end}}">
+        <p>
+          <strong>Status Code:</strong>
+          <span style="font-weight: bold; font-size: 1.2em"
+            >{{.StatusCode}}</span
+          >
+        </p>
+      </div>
+
+      <h2>API Response</h2>
+      <pre class="json-display"><code>{{.DataDisplay}}</code></pre>
+      {{end}}
+    </div>
+  </body>
+</html>
