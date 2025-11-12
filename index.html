@@ -75,11 +75,16 @@
         border: 1px solid #ccc;
         border-radius: 8px;
         font-size: 1rem;
-        transition: border-color 0.3s;
+        transition: border-color 0.3s, box-shadow 0.3s; /* Added box-shadow transition */
       }
       input[type="text"]:focus {
         border-color: #3b82f6;
         outline: none;
+      }
+      /* New CSS for Error State */
+      .input-error {
+        border-color: #ef4444; /* Red border */
+        box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3); /* Red glow */
       }
       button {
         padding: 12px 25px;
@@ -130,7 +135,8 @@
         <p>Select a resource type and enter its ID to fetch data.</p>
       </div>
 
-      <form action="/" method="GET">
+      <!-- Added onsubmit handler to call the validation function -->
+      <form action="/" method="GET" onsubmit="return validateForm(event)">
         <!-- Resource Type Selection (Radio Buttons) -->
         <div class="radio-group">
           <p style="font-weight: 600; color: #1e40af; margin-right: 10px">
@@ -154,8 +160,10 @@
 
         <!-- ID Input and Fetch Button -->
         <div class="input-controls">
+          <!-- Added id for JavaScript access -->
           <input
             type="text"
+            id="resourceIdInput"
             name="id"
             placeholder="Enter resource ID (e.g., 1, 10, etc.)"
             value="{{.ResourceID}}"
@@ -178,5 +186,30 @@
       <pre class="json-display"><code>{{.DataDisplay}}</code></pre>
       {{end}}
     </div>
+
+    <!-- JavaScript for client-side validation -->
+    <script>
+      function validateForm(event) {
+        const input = document.getElementById("resourceIdInput");
+
+        // Check if the input is empty or just whitespace
+        if (!input.value.trim()) {
+          // Prevent form submission to the Go backend
+          event.preventDefault();
+
+          // Apply error styling
+          input.classList.add("input-error");
+
+          // Optional: Focus the user back on the field
+          input.focus();
+
+          return false;
+        } else {
+          // Input is valid, remove any error styling and allow submission
+          input.classList.remove("input-error");
+          return true;
+        }
+      }
+    </script>
   </body>
 </html>
